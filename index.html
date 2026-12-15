@@ -2225,7 +2225,7 @@ try{
   var STORAGE_KEY = "gymTrackerData_v4";
 
   // subir APP_VERSION y agregar una entrada acá en cada cambio que valga la pena avisar
-  var APP_VERSION = "1.31.3";
+  var APP_VERSION = "1.32.0";
   var CHANGELOG = {
     "1.1.0": [
       "Ahora te avisamos acá cuando la app tiene novedades, en vez de que te enteres por sorpresa."
@@ -2473,6 +2473,9 @@ try{
     ],
     "1.31.3": [
       "Arreglo del botón \"atrás\" en la APK de Android: desde un ejercicio ahora vuelve a la pantalla principal en vez de cerrar la app (requiere la APK 1.1.2 o más nueva)."
+    ],
+    "1.32.0": [
+      "Auto-registro semanal: una vez por semana la app guarda sola en el Historial una copia de tus ejercicios de cada día y grupo (como si apretaras \"Guardar día\"). Si un día no cambió desde su último registro, no se repite. Esos registros se marcan como \"Auto\"."
     ]
   };
   var SEEN_VERSION_KEY = "gymTrackerSeenVersion_v1";
@@ -5674,7 +5677,7 @@ try{
         : '<div class="icon-btn">▾</div>';
       head.innerHTML =
         '<div class="l-left"><div class="log-day">' + log.dayLabel + '</div>' +
-        '<div class="log-date">' + fmtDate(log.date) + '</div></div>' +
+        '<div class="log-date">' + fmtDate(log.date) + (log.auto ? ' · Auto' : '') + '</div></div>' +
         rightMark;
       head.addEventListener("click", function(){
         if(compareMode){
@@ -6234,6 +6237,48 @@ try{
   // cada hora por si queda abierta varios días.
   setTimeout(maybeAutoBackup, 5000);
   setInterval(maybeAutoBackup, 60 * 60 * 1000);
+
+  // Auto-registro semanal: una vez por semana guarda en el Historial una
+  // foto de cada día/grupo con ejercicios (igual que "Guardar día", fechada
+  // hoy y marcada auto:true). Si un día quedó idéntico a su último registro
+  // no se duplica. La marca de la última corrida (data.autoLogTs) viaja con
+  // los datos, así dos dispositivos no registran la misma semana dos veces.
+  var AUTO_LOG_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+
+  function exSnapshot(list){
+    return JSON.stringify((list || []).map(function(e){ return [e.name, e.series, e.reps, e.weight]; }));
+  }
+
+  function maybeAutoLog(){
+    if(!storageOK || !data || !data.templates) return;
+    var now = Date.now();
+    if(data.autoLogTs && now - data.autoLogTs < AUTO_LOG_INTERVAL_MS) return;
+    var added = 0;
+    Object.keys(data.templates).forEach(function(dayId){
+      var exs = data.templates[dayId] || [];
+      var meta = getDayMeta(dayId);
+      if(!exs.length || !meta) return;
+      var snap = exs.map(function(e){
+        return { name: e.name, series: e.series, reps: e.reps, weight: e.weight };
+      });
+      var last = data.logs.filter(function(l){ return l.dayId === dayId; })
+        .sort(function(a, b){ return b.savedAt - a.savedAt; })[0];
+      if(last && exSnapshot(last.exercises) === exSnapshot(snap)) return;
+      data.logs.unshift({
+        id: uid(), dayId: dayId, dayLabel: meta.label, date: todayISO(),
+        savedAt: now, auto: true, exercises: snap
+      });
+      added++;
+    });
+    data.autoLogTs = now;
+    saveData();
+    if(added){
+      showToast("Auto-registro semanal: " + added + (added === 1 ? " día guardado" : " días guardados") + " en el Historial");
+      if(typeof currentView !== "undefined" && currentView === "history" && typeof renderHistory === "function") renderHistory();
+    }
+  }
+  setTimeout(maybeAutoLog, 8000);
+  setInterval(maybeAutoLog, 60 * 60 * 1000);
 
   // Copia acotada a un solo día/grupo: mismo formato que el backup completo
   // (así se puede reimportar igual con "Importar"), pero con la plantilla de
