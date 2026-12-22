@@ -2225,7 +2225,7 @@ try{
   var STORAGE_KEY = "gymTrackerData_v4";
 
   // subir APP_VERSION y agregar una entrada acá en cada cambio que valga la pena avisar
-  var APP_VERSION = "1.32.0";
+  var APP_VERSION = "1.32.1";
   var CHANGELOG = {
     "1.1.0": [
       "Ahora te avisamos acá cuando la app tiene novedades, en vez de que te enteres por sorpresa."
@@ -2476,6 +2476,9 @@ try{
     ],
     "1.32.0": [
       "Auto-registro semanal: una vez por semana la app guarda sola en el Historial una copia de tus ejercicios de cada día y grupo (como si apretaras \"Guardar día\"). Si un día no cambió desde su último registro, no se repite. Esos registros se marcan como \"Auto\"."
+    ],
+    "1.32.1": [
+      "Arreglamos que en la APK de Android no se guardaran los backups (ni el automático semanal ni \"Exportar\"): la app mostraba el aviso pero el archivo nunca llegaba a Descargas. Ahora se guardan bien."
     ]
   };
   var SEEN_VERSION_KEY = "gymTrackerSeenVersion_v1";
@@ -6163,7 +6166,10 @@ try{
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    // En la APK la descarga se resuelve de forma asíncrona (la app lee el blob
+    // recién después del click): si se revoca la URL enseguida, el archivo no
+    // se guarda nunca. Se revoca con demora.
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 120000);
   }
 
   function openExportModal(){

@@ -1,4 +1,4 @@
-const CACHE = "gym-app-v68";
+const CACHE = "gym-app-v69";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./bodies.js"];
 
 self.addEventListener("install", (event) => {
